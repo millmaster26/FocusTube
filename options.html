@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FocusTube settings</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-bokeh" aria-hidden="true">
+      <span style="--x:6%;--y:30%;--s:120px;--c:#FF3366;--o:.55;--p:7s"></span>
+      <span style="--x:20%;--y:85%;--s:90px;--c:#FF7AA8;--o:.45;--p:9s"></span>
+      <span style="--x:38%;--y:15%;--s:70px;--c:#FFB3CB;--o:.35;--p:6s"></span>
+      <span style="--x:62%;--y:80%;--s:110px;--c:#C2185B;--o:.6;--p:8s"></span>
+      <span style="--x:78%;--y:22%;--s:140px;--c:#FF0033;--o:.45;--p:10s"></span>
+      <span style="--x:94%;--y:70%;--s:90px;--c:#FF4F8B;--o:.5;--p:7.5s"></span>
+      <span style="--x:50%;--y:50%;--s:60px;--c:#FFFFFF;--o:.18;--p:6.5s"></span>
+    </div>
+    <div class="hero-inner">
+      <img src="icons/icon128.png" alt="" class="hero-icon">
+      <div>
+        <h1>FocusTube</h1>
+        <p>Choose what you want YouTube for. Everything else stays out of focus, except during your breaks.</p>
+      </div>
+      <span id="aiPill" class="pill">Checking AI…</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-head">
+        <h2>What you watch</h2>
+        <p>Start from a profile, then switch any type on or off.</p>
+      </div>
+      <div id="profiles" class="chips" role="radiogroup" aria-label="Profile"></div>
+      <select id="profile" hidden></select>
+
+      <h3 class="label">Allowed types <span class="muted">(red = allowed)</span></h3>
+      <div id="types" class="chips"></div>
+
+      <label class="field">
+        <span class="label">What you're working on <span class="muted">(optional)</span></span>
+        <input id="topics" type="text" placeholder="e.g. Thermodynamics, Calc 3, learning React">
+        <span class="hint">Helps the AI tell a useful video from a distracting one on the same subject.</span>
+      </label>
+
+      <details class="more">
+        <summary>Channels, notes and edge cases</summary>
+        <div class="two-col">
+          <label class="field">
+            <span class="label">Always allow</span>
+            <textarea id="allowChannels" rows="3" placeholder="Khan Academy, MIT OpenCourseWare"></textarea>
+          </label>
+          <label class="field">
+            <span class="label">Always block</span>
+            <textarea id="blockChannels" rows="3" placeholder="MrBeast"></textarea>
+          </label>
+        </div>
+        <span class="hint">Channel names exactly as YouTube shows them, separated by commas or new lines.</span>
+        <label class="field">
+          <span class="label">Anything else the AI should know</span>
+          <textarea id="notes" rows="3" placeholder="e.g. I get sucked into F1 analysis videos. Block them even if they look informative."></textarea>
+        </label>
+        <label class="field">
+          <span class="label">When the AI isn't sure</span>
+          <select id="whenUnsure">
+            <option value="block">Block it</option>
+            <option value="allow">Allow it</option>
+          </select>
+        </label>
+      </details>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Teach FocusTube</h2>
+        <p>Paste links to videos it got wrong. That video, and similar ones from the same channel or on the same topic, will follow your correction.</p>
+      </div>
+      <div class="teach">
+        <h3 class="label">Shouldn't have been allowed</h3>
+        <form class="teach-add" data-allow="false">
+          <input type="url" placeholder="Paste a YouTube link" aria-label="YouTube link of a video that shouldn't have been allowed">
+          <button type="submit" class="btn">Add</button>
+        </form>
+        <p class="hint teach-msg"></p>
+        <ul class="examples" data-list="false"></ul>
+      </div>
+      <div class="teach">
+        <h3 class="label">Shouldn't have been blocked</h3>
+        <form class="teach-add" data-allow="true">
+          <input type="url" placeholder="Paste a YouTube link" aria-label="YouTube link of a video that shouldn't have been blocked">
+          <button type="submit" class="btn">Add</button>
+        </form>
+        <p class="hint teach-msg"></p>
+        <ul class="examples" data-list="true"></ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>AI</h2>
+        <p>Decides whether each video fits what you've allowed.</p>
+      </div>
+      <select id="engine" hidden>
+        <option value="chrome">Chrome built-in AI</option>
+        <option value="claude">Claude</option>
+      </select>
+      <div class="options-row" role="radiogroup" aria-label="Engine">
+        <button type="button" class="option" data-engine="chrome">
+          <strong>Built-in AI</strong>
+          <span>Free. Runs on your Mac, nothing leaves it.</span>
+        </button>
+        <button type="button" class="option" data-engine="claude">
+          <strong>Claude</strong>
+          <span>More accurate. About $0.01 per new video.</span>
+        </button>
+      </div>
+
+      <div id="chromeBox" class="status-box">
+        <div class="status-row">
+          <div>
+            <div id="lmTitle" class="status-title">Checking…</div>
+            <div id="lmStatus" class="hint"></div>
+          </div>
+          <span id="pct" class="pct" hidden></span>
+          <button id="download" type="button" class="btn btn-primary" hidden>Download model</button>
+        </div>
+        <div id="progress" class="progress" hidden><div id="progressBar"></div></div>
+      </div>
+
+      <div id="claudeBox">
+        <label class="field">
+          <span class="label">Anthropic API key</span>
+          <input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off">
+          <span class="hint">Stored only in this browser. Get one at console.anthropic.com.</span>
+        </label>
+        <label class="field">
+          <span class="label">Model</span>
+          <select id="model">
+            <option value="claude-opus-5-5">Claude Opus 5.5: most accurate</option>
+            <option value="claude-sonnet-5-5">Claude Sonnet 5.5: balanced</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5: fastest, cheapest</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Breaks</h2>
+        <p>During a break, YouTube is fully open.</p>
+      </div>
+      <div id="breakSources" class="chips" role="radiogroup" aria-label="Break source">
+        <button type="button" class="chip" role="radio" data-source="manual">Set times</button>
+        <button type="button" class="chip" role="radio" data-source="google">Google Calendar</button>
+        <button type="button" class="chip" role="radio" data-source="apple">Apple Calendar</button>
+        <button type="button" class="chip" role="radio" data-source="outlook">Outlook</button>
+      </div>
+
+      <div id="manualBox" class="source-box">
+        <div id="breakRows" class="break-rows"></div>
+        <button id="addBreak" type="button" class="btn">+ Add break</button>
+      </div>
+
+      <div id="calendarBox" class="source-box">
+        <ol id="calSteps" class="steps"></ol>
+        <label class="field">
+          <span class="label">Calendar link</span>
+          <input id="icsUrl" type="url" placeholder="Paste the link here">
+        </label>
+        <label class="field">
+          <span class="label">Events that count as breaks</span>
+          <input id="breakKeywords" type="text">
+          <span class="hint">Any event whose title contains one of these words.</span>
+        </label>
+        <div class="row actions-row">
+          <button id="testCal" type="button" class="btn">Check calendar</button>
+          <span id="calResult" class="hint"></span>
+        </div>
+      </div>
+      <textarea id="manualBreaks" hidden></textarea>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Behavior</h2>
+      </div>
+      <label class="switch-row">
+        <span><strong>Block Shorts outside breaks</strong></span>
+        <span class="switch"><input id="blockShorts" type="checkbox"><span></span></span>
+      </label>
+      <label class="switch-row">
+        <span><strong>Allow videos when the AI can't be reached</strong><span class="hint">Off means they're blocked until the AI works.</span></span>
+        <span class="switch"><input id="failOpen" type="checkbox"><span></span></span>
+      </label>
+    </section>
+  </main>
+
+  <footer class="savebar">
+    <div class="savebar-inner">
+      <span id="saveMsg" class="hint"></span>
+      <button id="clearCache" type="button" class="btn btn-text">Forget past verdicts</button>
+      <button id="save" type="button" class="btn btn-primary">Save</button>
+    </div>
+  </footer>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
