@@ -4,8 +4,8 @@
 
 <table>
   <tr>
-    <th align="center">Blocked video</th>
-    <th align="center">Settings</th>
+    <th align="center" width="50%">Blocked video</th>
+    <th align="center" width="50%">Settings</th>
   </tr>
   <tr>
     <td><img src="docs/screenshot-blocked.png" alt="FocusTube's screen covering a blocked video, with a reason and an appeal option"></td>
