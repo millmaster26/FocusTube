@@ -25,6 +25,7 @@
         "https://www.youtube.com/*"
       ],
       "js": [
+        "motion.js",
         "content.js"
       ],
       "css": [

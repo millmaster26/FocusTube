@@ -297,6 +297,13 @@ async function checkVideo({ id, title, channel, justification }) {
 
   if (!justification) {
     const hit = await getCache(id);
+    // A video the user marked themselves follows that mark, unless they've won an appeal on it since.
+    const marked = hit?.appealed ? null : (await getExamples()).find((e) => e.id === id);
+    if (marked) {
+      const decision = { allow: marked.allow, reason: `You marked this video as one you ${marked.allow ? "want" : "don't want"}.` };
+      await record({ id, title: marked.title || title || id, ...decision });
+      return { ...decision, source: "learned" };
+    }
     if (hit) return { allow: hit.allow, reason: hit.reason, source: "cache" };
   }
 
@@ -309,7 +316,7 @@ async function checkVideo({ id, title, channel, justification }) {
     return { ...rule, source: "rule" };
   }
 
-  const learned = justification ? null : await learnedDecision(id, meta);
+  const learned = justification ? null : await learnedDecision(meta);
   if (learned) {
     await record({ id, title: meta.title || id, ...learned });
     return { ...learned, source: "learned" };
@@ -329,7 +336,7 @@ async function checkVideo({ id, title, channel, justification }) {
       }
     }
     const { allow, reason } = decision;
-    await setCache(id, { allow, reason });
+    await setCache(id, { allow, reason, appealed: !!justification && allow });
     await record({ id, title: meta.title || title || id, allow, reason, justification: justification || undefined });
     return { allow, reason, source: "ai" };
   } catch (e) {
@@ -356,12 +363,22 @@ function similarity(a, b) {
   return (sameChannel ? 0.5 : 0) + 0.8 * overlap * Math.min(1, shared / 2);
 }
 
+// Option+B on a video: the same as pasting its link under "Shouldn't have been allowed".
+async function blockVideo({ id, title, channel }) {
+  const meta = (await fetchVideoMeta(id).catch(() => null)) || { title, channel };
+  const info = { id, title: meta.title || id, channel: meta.channel || "", category: meta.category || "", keywords: meta.keywords || "" };
+  const examples = (await getExamples()).filter((e) => e.id !== id);
+  examples.unshift({ ...info, allow: false, addedAt: Date.now() });
+  await chrome.storage.local.set({ examples: examples.slice(0, 200) });
+  await clearVerdicts();
+  await record({ id, title: info.title, allow: false, reason: "You blocked this with Option+B." });
+  return { ok: true };
+}
+
 const getExamples = async () => (await chrome.storage.local.get("examples")).examples || [];
 
-async function learnedDecision(id, meta) {
+async function learnedDecision(meta) {
   const examples = await getExamples();
-  const exact = examples.find((e) => e.id === id);
-  if (exact) return { allow: exact.allow, reason: `You marked this video as one you ${exact.allow ? "want" : "don't want"}.` };
   const me = { channel: meta.channel, words: wordsOf(`${meta.title} ${meta.keywords || ""}`) };
   let best = null;
   for (const e of examples) {
@@ -450,6 +467,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.target === "offscreen") return false;
   const handlers = {
     checkVideo: () => (msg.justification ? checkVideo(msg) : dedupe(msg.id, () => checkVideo(msg))),
+    blockVideo: () => blockVideo(msg),
     status: async () => {
       // Settings can pass unsaved calendar fields so "Check calendar" works before saving.
       const settings = { ...(await getSettings()), ...(msg.override || {}) };

@@ -30,13 +30,17 @@
     // Hide YouTube itself while gated, so nothing can flash through even if the browser
     // skips painting the overlay for a frame.
     document.documentElement.classList.add("ft-gated");
+    if (overlay?.querySelector(".ft-stage")) { overlay.remove(); overlay = null; } // left mid-animation
     const fresh = !overlay;
     if (fresh) {
-      overlay = document.createElement("div");
+      // Only a modal dialog can cover a fullscreen player and still take clicks.
+      overlay = document.createElement(document.fullscreenElement ? "dialog" : "div");
+      overlay.oncancel = (e) => e.preventDefault(); // Esc must not close the block screen
       overlay.id = "ft-overlay";
       overlay.innerHTML = `<div class="ft-bokeh">${bokehHtml()}</div><div class="ft-card">` +
         `<img class="ft-logo" alt="" src="${chrome.runtime.getURL("icons/icon128.png")}"><div class="ft-body"></div></div>`;
       document.documentElement.appendChild(overlay);
+      overlay.showModal?.();
     }
     const card = overlay.querySelector(".ft-card");
     const from = fresh ? 0 : card.offsetHeight;
@@ -159,6 +163,134 @@
     }
   }
 
+  // ---------- Option+B: block the video on screen ----------
+
+  const channelName = () => document.querySelector("ytd-watch-metadata ytd-channel-name a")?.textContent?.trim() || "";
+
+  // Ask first. `gate` marks the video as being confirmed, so navigating away drops the question.
+  function confirmBlock(id) {
+    const video = document.querySelector("video.html5-main-video") || document.querySelector("video");
+    const wasPlaying = !!video && !video.paused;
+    const channel = channelName();
+    const mine = (gate = { key: id, state: "confirming" });
+    video?.pause();
+    holdPlayback(true);
+    showOverlay(`
+      <h1>Block this video?</h1>
+      <p class="ft-reason">Similar videos${channel ? `, including most from ${esc(channel)},` : ""} will be blocked too.</p>
+      <div class="ft-actions">
+        <button class="ft-btn ft-primary" data-act="yes">Block it <kbd>return</kbd></button>
+        <button class="ft-btn" data-act="no">Cancel <kbd>esc</kbd></button>
+      </div>`);
+    mine.cancel = () => {
+      if (gate !== mine) return;
+      gate.state = "allowed";
+      holdPlayback(false);
+      if (wasPlaying) video.play().catch(() => {});
+      fadeOutOverlay();
+    };
+    mine.confirm = async () => {
+      if (gate !== mine || mine.state !== "confirming") return;
+      mine.state = "blocked";
+      const saved = send({ type: "blockVideo", id, title: document.title.replace(/ - YouTube$/, ""), channel });
+      await morphToCheck().catch(() => {}); // the animation must never get in the way of the block
+      if (gate === mine) {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        renderBlocked(id, "You blocked this video. Similar ones will be blocked too.");
+      }
+      const res = await saved;
+      if (!res?.ok) toast(`FocusTube couldn't save that block: ${res?.error || "reload FocusTube, then this page"}`);
+    };
+    overlay.querySelector('[data-act="yes"]').onclick = mine.confirm;
+    overlay.querySelector('[data-act="no"]').onclick = mine.cancel;
+    overlay.querySelector('[data-act="yes"]').focus({ preventScroll: true });
+  }
+
+  // The background lights spiral into a ring, the ring morphs into a check mark, and the check
+  // bursts back into lights behind the next screen.
+  const CHECK = "M-46 4 L-14 36 L48 -36";
+  const DOT = 24; // px: both the finished dot size and the check's stroke width
+
+  async function morphToCheck() {
+    const { animate, spring } = FTMotion;
+    const root = overlay;
+    const card = root.querySelector(".ft-card");
+    const lights = [...root.querySelectorAll(".ft-light")];
+    const stage = document.createElement("div");
+    stage.className = "ft-stage";
+    stage.innerHTML = `<div class="ft-ring"></div><div class="ft-swarm"></div>` +
+      `<svg class="ft-check" viewBox="-100 -100 200 200"><path d="${CHECK}"/></svg>`;
+    root.appendChild(stage);
+    const swarm = stage.querySelector(".ft-swarm");
+    const svg = stage.querySelector(".ft-check");
+    const path = svg.querySelector("path");
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    if (calm) {
+      card.style.visibility = "hidden";
+      svg.style.opacity = 1;
+      await wait(700);
+    } else {
+      // Swap each light for a dot that starts exactly where the light is.
+      const cx = innerWidth / 2, cy = innerHeight / 2;
+      const at = (x, y, s) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(3)})`;
+      const dots = lights.map((light) => {
+        const r = light.getBoundingClientRect();
+        const x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+        const el = document.createElement("div");
+        el.className = "ft-dot";
+        el.style.cssText = `--c:${light.style.getPropertyValue("--c")};opacity:${getComputedStyle(light).opacity}`;
+        el.style.transform = at(x, y, r.width / DOT);
+        el.innerHTML = "<i></i><b></b>";
+        swarm.appendChild(el);
+        return { el, from: el.style.transform, angle: Math.atan2(y, x) };
+      }).sort((a, b) => a.angle - b.angle);
+      root.querySelector(".ft-bokeh").style.visibility = "hidden";
+
+      animate(card, { opacity: 0, transform: "scale(0.86)" }, { duration: 0.28, ease: "easeIn" });
+      animate(swarm, { transform: ["rotate(0deg)", "rotate(360deg)"] }, { duration: 1.05, ease: [0.45, 0, 0.2, 1] });
+      const n = dots.length;
+      await Promise.all(dots.map(({ el, from }, i) => {
+        const a = -Math.PI + (i / n) * 2 * Math.PI;
+        const o = { duration: 0.8, delay: i * 0.02, ease: [0.5, 0, 0.1, 1] };
+        animate(el, { opacity: 1 }, o);
+        animate(el.firstChild, { opacity: 0 }, { ...o, delay: o.delay + 0.3, duration: 0.5 });
+        animate(el.lastChild, { opacity: 1 }, { ...o, delay: o.delay + 0.3, duration: 0.5 });
+        return animate(el, { transform: [from, at(Math.cos(a) * 62, Math.sin(a) * 62, 1)] }, o);
+      }));
+
+      // Ring -> check. Dots sit evenly along the stroke, close enough to read as one line.
+      const len = path.getTotalLength();
+      animate(svg, { opacity: [0, 1] }, { duration: 0.2, delay: 0.5 }); // the smooth stroke takes over from the dots
+      await Promise.all(dots.map(({ el }, i) => {
+        const p = path.getPointAtLength((i / (n - 1)) * len);
+        animate(el.lastChild, { backgroundColor: "#ff2d5f" }, { duration: 0.35 });
+        return animate(el, { transform: at(p.x, p.y, 1) }, { type: spring, bounce: 0.25, duration: 0.6, delay: i * 0.018 });
+      }));
+      svg.style.opacity = 1;
+      swarm.remove();
+      animate(stage.querySelector(".ft-ring"), { transform: ["scale(0.3)", "scale(1.7)"], opacity: [0.7, 0] }, { duration: 0.7, ease: "easeOut" });
+      await animate(svg, { transform: ["scale(1)", "scale(1.16)", "scale(1)"] }, { duration: 0.4, ease: "easeOut" });
+      await wait(260);
+      await animate(svg, { opacity: 0, transform: "scale(1.5)" }, { duration: 0.2, ease: "easeIn" });
+    }
+
+    // Hand over to a fresh card, with the lights flying out from the middle this time.
+    stage.remove();
+    card.getAnimations().forEach((x) => x.cancel());
+    card.style.cssText = "";
+    card.classList.add("ft-pop");
+    const bokeh = root.querySelector(".ft-bokeh");
+    bokeh.style.visibility = "";
+    bokeh.innerHTML = bokehHtml();
+    bokeh.querySelectorAll(".ft-light").forEach((l, i) => {
+      l.style.setProperty("--dx", `${50 - LIGHTS[i][0]}vw`);
+      l.style.setProperty("--dy", `${50 - LIGHTS[i][1]}vh`);
+      l.style.setProperty("--d", "0s");
+    });
+  }
+
   async function gateShorts(id) {
     gate = { key: `shorts:${id}`, state: "checking" };
     holdPlayback(true);
@@ -175,7 +307,7 @@
     const t = document.createElement("div");
     t.className = "ft-toast";
     t.textContent = text;
-    document.documentElement.appendChild(t);
+    (overlay?.open ? overlay : document.documentElement).appendChild(t);
     setTimeout(() => t.remove(), 4000);
   }
 
@@ -211,6 +343,26 @@
         hideOverlay();
       }
     }, 3000);
+  }, true);
+
+  window.addEventListener("keydown", (e) => {
+    if (gate?.state === "confirming") {
+      e.stopImmediatePropagation(); // keep YouTube's own shortcuts out of the question
+      if (e.repeat) return e.preventDefault();
+      const onCancel = document.activeElement?.dataset?.act === "no";
+      if (e.key === "Escape" || (e.key === "Enter" && onCancel)) { e.preventDefault(); gate.cancel(); }
+      else if (e.key === "Enter") { e.preventDefault(); gate.confirm(); }
+      return;
+    }
+    // Match the physical key: on a Mac, Option+B types "∫", so e.key isn't "b".
+    if (e.code !== "KeyB" || !e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.repeat) return;
+    if (e.target.closest?.("input, textarea, [contenteditable='true']")) return; // typing
+    const url = new URL(location.href);
+    const id = url.pathname === "/watch" ? url.searchParams.get("v") : null;
+    if (!id || gate?.key !== id || gate.state !== "allowed") return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    confirmBlock(id);
   }, true);
 
   document.addEventListener("yt-navigate-start", route);

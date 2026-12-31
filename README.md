@@ -13,6 +13,9 @@
   </tr>
 </table>
 
+<p align="center"><img src="docs/option-b.gif" width="640" alt="Pressing Option+B asks for confirmation, then the background circles spiral together into a check mark"></p>
+<p align="center"><i>Option+B blocks the video you're watching.</i></p>
+
 ## Features
 
 ### Your Rules
@@ -25,6 +28,7 @@
 ### On YouTube
 
 - 🛑 **Checks before it plays**: covers the player while it decides, then plays or blocks the video
+- ⌨️ **Option+B**: block the video you're watching, and others like it, without opening settings
 - 📵 **No Shorts**: blocked outside your breaks
 - 🙋 **Appeals**: say exactly what you need a blocked video for, and the AI checks that against the video
 - ⚡ **Remembers verdicts**: videos you've already checked load instantly for 7 days
@@ -63,9 +67,10 @@ Coming soon.
 - `offscreen.*`: hidden page that runs Chrome's built-in model
 - `preferences.js`: video types, profiles and the rules sent to the AI
 - `ics.js`: calendar parsing
-- `content.js`, `content.css`: the block screen and Shorts blocking
+- `content.js`, `content.css`: the block screen, Option+B and Shorts blocking
+- `motion.js`: the parts of [Motion](https://github.com/motiondivision/motion) that run the check mark animation
 - `options.*`, `settings.js`: the settings page
 
 ## Credits
 
-Designed by Daksh Rana and built with Claude Code. FocusTube isn't affiliated with YouTube or Google.
+Designed by Daksh Rana and built with Claude Code. Animation by [Motion](https://github.com/motiondivision/motion) ([MIT licence](docs/motion-LICENSE.md)). FocusTube isn't affiliated with YouTube or Google.
