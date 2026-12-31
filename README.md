@@ -1,27 +1,71 @@
-# FocusTube
+<h1 align="center">FocusTube</h1>
 
-A Chrome extension that uses Chrome's free built-in AI (Gemini Nano, running on your Mac) to check each YouTube video against what the user has chosen to watch. Claude is an optional paid alternative.
+<p align="center">A Chrome extension that checks each YouTube video against what you chose to watch, using AI that runs on your Mac.</p>
 
-- **Your preferences:** pick a profile (Student, Software developer, Researcher / writer, Creator / media industry) or go Custom, then switch 16 video types on or off: lectures, tutorials, documentaries, podcasts, vlogs, gaming, music and more. You can also add what you're working on, always-allow and always-block channel lists, and free-form notes.
-- **Opening a video:** a "Checking…" screen covers the player. Channels on your lists, and videos in a YouTube category you've blocked (Gaming, Music, Comedy, Sports), are decided instantly. Everything else goes to the AI, which reads the title, channel and description and checks them against your rules. Tutorials and lectures play; entertainment stays blocked.
-- **Shorts:** blocked outside breaks.
-- **Breaks:** while a calendar event matching your keywords is on (Lunch, Break, …), everything is allowed.
-- **Appeal:** on a blocked video, choose "I actually need this one" and say exactly what you need it for. The AI decides whether that fits the video.
-- Verdicts are cached for 7 days, so videos you've already checked load instantly.
+<table>
+  <tr>
+    <th align="center">Blocked video</th>
+    <th align="center">Settings</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshot-blocked.png" alt="FocusTube's screen covering a blocked video, with a reason and an appeal option"></td>
+    <td><img src="docs/screenshot-settings.png" alt="FocusTube's settings, with profiles and the types of video to allow"></td>
+  </tr>
+</table>
 
-## Install
-1. Open `chrome://extensions` and turn on **Developer mode** (top right).
-2. Click **Load unpacked** and pick this `focustube` folder.
-3. Pin the extension and click its icon to open settings:
-   - Leave the engine on **Chrome built-in AI** and click **Download model**. It's a one-time download of a few GB; you need Chrome 138+, macOS 13+, 22 GB free disk, and 16 GB RAM or a GPU with 4 GB+ memory.
-   - (Optional) To use Claude instead, switch the engine and paste an Anthropic API key. That costs about $0.01 per new video.
-   - Google Calendar → Settings → your calendar → **Integrate calendar** → copy **Secret address in iCal format** and paste it in. Click Save, approve calendar access, then **Check calendar now**.
-4. Keep YouTube's own "history off" / feed blocking as it is; this extension adds to it.
+## Features
 
-## Files
-- `background.js`: decisions, category pre-filter, the AI calls, metadata fetch, break detection
-- `offscreen.*`: hidden page that runs Chrome's built-in model (it can't run in the background worker)
-- `preferences.js`: video types, profile presets, channel/category rules, and the rules text sent to the AI
-- `ics.js`: calendar parsing (recurring events, time zones, exceptions)
-- `content.js` / `content.css`: overlay, search filtering, Shorts blocking
-- `options.*`, `settings.js`: settings page (opened by clicking the toolbar icon)
+### Your Rules
+
+- 🎯 **Profiles**: start from Student, Software developer, Researcher / writer or Creator / media industry, or make your own
+- 🎚️ **16 video types**: switch lectures, tutorials, podcasts, gaming, music and more on or off
+- 📋 **Channel lists**: always allow or always block specific channels
+- 🧑‍🏫 **Teach it**: paste a video it got wrong, and similar ones follow your correction
+
+### On YouTube
+
+- 🛑 **Checks before it plays**: covers the player while it decides, then plays or blocks the video
+- 📵 **No Shorts**: blocked outside your breaks
+- 🙋 **Appeals**: say exactly what you need a blocked video for, and the AI checks that against the video
+- ⚡ **Remembers verdicts**: videos you've already checked load instantly for 7 days
+
+### Breaks
+
+- ☕ **Break times**: YouTube is fully open during times you set, or during matching events on your Google, Apple or Outlook calendar
+
+### Private by Default
+
+- 🔒 **On-device AI**: uses Chrome's free built-in model (Gemini Nano)
+- 🤖 **Claude, if you want it**: a paid option that needs your own Anthropic API key
+
+## Requirements
+
+- Chrome 138 or later on macOS 13 or later
+- For the built-in AI: 22 GB of free disk space, and 16 GB of RAM or a GPU with 4 GB of memory
+
+## Installation
+
+### Chrome Web Store
+
+Coming soon.
+
+### Install from Source
+
+1. Download this repository and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the folder.
+4. Click the FocusTube icon to open settings.
+5. Click **Download model**. It's a one-time download of a few GB.
+
+## How It's Organized
+
+- `background.js`: decisions, category filter, AI calls and break detection
+- `offscreen.*`: hidden page that runs Chrome's built-in model
+- `preferences.js`: video types, profiles and the rules sent to the AI
+- `ics.js`: calendar parsing
+- `content.js`, `content.css`: the block screen and Shorts blocking
+- `options.*`, `settings.js`: the settings page
+
+## Credits
+
+Designed by Daksh Rana and built with Claude Code. FocusTube isn't affiliated with YouTube or Google.
